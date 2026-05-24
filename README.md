@@ -1,36 +1,96 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Prowider - Mini Lead Distribution System
 
-## Getting Started
+A high-performance, real-time, and concurrency-safe Lead Distribution Engine built using **Next.js**, **Mongoose ORM**, **MongoDB Atlas**, and **Vanilla CSS**.
 
-First, run the development server:
+This project simulates a real-world lead routing system (similar to Platforms like Prowider or UrbanCompany) that automatically routes service requests to exactly 3 eligible providers based on mandatory assignment rules and fair round-robin scheduling.
 
+---
+
+## 🚀 Key Problems We Solve
+
+1. **Fair Lead Distribution**: Prevents lead hoarding. Automatically routes remaining allocation slots to vendors who haven't received business in the longest time.
+2. **Strict Quota Enforcement**: Ensures providers are never allocated leads past their monthly subscription limits (10 leads/month).
+3. **Double Submission Block**: Enforces database-level uniqueness to reject duplicate leads for the same user and service.
+4. **Concurrency Safety**: Processes simultaneous requests sequentially to prevent data corruption or race conditions.
+5. **Idempotency Protection**: Ensures payment webhooks are processed exactly once, rejecting duplicate triggers.
+
+---
+
+## 🛠️ Tech Stack & Architecture
+
+* **Core Framework**: Next.js 15+ (App Router)
+* **Database**: MongoDB Atlas (Cloud Storage)
+* **ORM**: Mongoose
+* **Styles**: Pristine flat & sleek Vanilla CSS (No Tailwind dependencies)
+* **Concurrency Lock**: `async-mutex` process locking
+
+---
+
+## 📊 Features
+
+### 1. Public Customer Form (`/request-service`)
+A clean input form where users submit service requests. Includes immediate feedback indicating exactly which 3 providers were allocated to their lead.
+
+### 2. Live Provider Dashboard (`/dashboard`)
+Displays the status of all 8 providers, their total leads received, remaining quotas, and lists of assigned lead cards. Automatically updates every 3 seconds without page refreshes using light short-polling.
+
+### 3. Simulation & Webhook Panel (`/test-tools`)
+A testing control room where you can:
+* Reset monthly quotas to 10 via a simulated webhook.
+* Test Webhook Idempotency by sending identical events.
+* Generate 10 simultaneous leads instantly to test locking consistency.
+* View real-time console execution logs.
+
+---
+
+## ⚙️ Local Setup Instructions
+
+### 1. Prerequisites
+Make sure you have Node.js (v18+) installed on your computer.
+
+### 2. Installation
+Clone the repository and install the dependencies:
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 3. Configure Environment Variables
+Create a `.env` file in your root directory and paste your MongoDB connection string:
+```env
+MONGODB_URI=mongodb://<username>:<password>@ac-rmkw7kz-shard-00-00.nkonlc4.mongodb.net:27017,ac-rmkw7kz-shard-00-01.nkonlc4.mongodb.net:27017,ac-rmkw7kz-shard-00-02.nkonlc4.mongodb.net:27017/leaddistribution?ssl=true&replicaSet=atlas-jepb6y-shard-0&authSource=admin&appName=Provider
+```
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+### 4. Run the Development Server
+```bash
+npm run dev
+```
+Open [http://localhost:3000](http://localhost:3000) in your web browser to explore!
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+---
 
-## Learn More
+## 🧠 Engineering Highlights
 
-To learn more about Next.js, take a look at the following resources:
+### The Least-Recently-Assigned (LRA) Algorithm
+Instead of storing stateful pointers, the allocator sorts eligible fair-pool providers by `lastAssignedAt` in ascending order (treating `null` as the oldest date). Stamping `lastAssignedAt = now()` on allocation naturally pushes them to the back of the queue.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Process-Level Serialized Lock
+To prevent parallel requests from over-allocating quotas, the allocation logic is secured inside an `async-mutex` block:
+```javascript
+return await allocatorMutex.runExclusive(async () => {
+  // 1. Check duplicate lead
+  // 2. Select eligible providers
+  // 3. Increment quotas and commit
+});
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+---
 
-## Deploy on Vercel
+## ☁️ Deploying on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Push your project folder to your GitHub account.
+2. Log into your [Vercel](https://vercel.com) account.
+3. Import your project repository.
+4. Add the following **Environment Variable** under settings:
+   * **Key**: `MONGODB_URI`
+   * **Value**: Your cloud connection string.
+5. Click **Deploy**!
